@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% block title %}{{ group.name }} — VibeZone{% endblock %}
+{% block content %}
+<div class="container-wide">
+  <div class="page-header">
+    <div>
+      <h1>💬 {{ group.name }}</h1>
+      <p style="color:var(--muted);font-size:14px;margin-top:4px">{{ group.description }}</p>
+      <p style="color:var(--muted);font-size:12px;margin-top:4px">👥 {{ group.members|length }} members · 👑 {{ group.owner.username }}</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      {% if group.is_member(current_user.id) %}
+        <a href="{{ url_for('new_post') }}" class="btn btn-primary btn-sm">+ Post Meme</a>
+        {% if group.owner_id != current_user.id %}
+        <form method="POST" action="{{ url_for('leave_group', group_id=group.id) }}" onsubmit="return confirm('Leave this group?')">
+          <button class="btn btn-outline btn-sm">Leave</button>
+        </form>
+        {% endif %}
+      {% else %}
+        <form method="POST" action="{{ url_for('join_group', group_id=group.id) }}">
+          <button class="btn btn-primary btn-sm">Join Group</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="group-layout">
+    <!-- Posts -->
+    <div>
+      <h2 style="font-size:15px;font-weight:700;margin-bottom:16px">📸 Group Memes</h2>
+      {% if posts %}
+        {% for post in posts %}
+        <div class="card post-card">
+          <a href="{{ url_for('view_post', post_id=post.id) }}">
+            <img class="post-img" src="{{ url_for('static', filename=post.image_url) }}" alt="{{ post.title }}" loading="lazy">
+          </a>
+          <div class="post-body">
+            <div class="post-title"><a href="{{ url_for('view_post', post_id=post.id) }}">{{ post.title }}</a></div>
+            <div class="post-meta">
+              <span>👤 {{ post.author.username }}</span>
+              <span>⬆️ {{ post.score }}</span>
+              <span>💬 {{ post.comments|length }}</span>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty"><div class="empty-icon">🖼️</div><p>No posts yet in this group.</p></div>
+      {% endif %}
+    </div>
+
+    <!-- Chat -->
+    <div>
+      <h2 style="font-size:15px;font-weight:700;margin-bottom:16px">💬 Live Chat</h2>
+      <div class="card chat-box" id="chat-box">
+        <div class="chat-messages" id="chat-messages">
+          {% for m in messages %}
+          <div class="chat-msg">
+            <div class="chat-avatar">{{ m.user.username[0].upper() }}</div>
+            <div class="chat-bubble">
+              <div class="chat-user">{{ m.user.username }}</div>
+              {{ m.body }}
+              <div class="chat-time">{{ m.created_at.strftime('%H:%M') }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% if group.is_member(current_user.id) %}
+        <form method="POST" action="{{ url_for('send_message', group_id=group.id) }}" class="chat-input-row" id="chat-form">
+          <input type="text" name="body" id="chat-input" placeholder="Say something..." autocomplete="off" required>
+          <button class="btn btn-primary btn-sm" type="submit">Send</button>
+        </form>
+        {% else %}
+        <div style="padding:12px;text-align:center;font-size:13px;color:var(--muted)">Join the group to chat</div>
+        {% endif %}
+      </div>
+      <div style="margin-top:16px">
+        <h3 style="font-size:13px;font-weight:700;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em">Members</h3>
+        {% for m in group.members %}
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <div style="width:28px;height:28px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">{{ m.user.username[0].upper() }}</div>
+          <a href="{{ url_for('profile', username=m.user.username) }}" style="font-size:13px;color:var(--text)">{{ m.user.username }}</a>
+          {% if m.user_id == group.owner_id %}<span class="badge">owner</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const groupId = {{ group.id }};
+let lastId = {{ messages[-1].id if messages else 0 }};
+const box = document.getElementById('chat-messages');
+
+function scrollBottom() { box.scrollTop = box.scrollHeight; }
+scrollBottom();
+
+function addMsg(m) {
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  div.innerHTML = `<div class="chat-avatar">${m.username[0].toUpperCase()}</div>
+    <div class="chat-bubble">
+      <div class="chat-user">${m.username}</div>
+      ${m.body}
+      <div class="chat-time">${m.time}</div>
+    </div>`;
+  box.appendChild(div);
+  scrollBottom();
+  lastId = m.id;
+}
+
+setInterval(async () => {
+  try {
+    const res = await fetch(`/api/messages/${groupId}?since=${lastId}`);
+    const msgs = await res.json();
+    msgs.forEach(addMsg);
+  } catch(e) {}
+}, 2500);
+
+// Submit chat via Enter
+const inp = document.getElementById('chat-input');
+if (inp) {
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      document.getElementById('chat-form').submit();
+    }
+  });
+}
+</script>
+{% endblock %}

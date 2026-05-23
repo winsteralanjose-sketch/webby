@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% block title %}Admin Panel — VibeZone{% endblock %}
+{% block content %}
+<div class="container-wide">
+  <div class="page-header">
+    <h1>👑 Admin Panel</h1>
+    <span class="badge" style="background:#2a1f5a;color:var(--accent);padding:6px 14px;font-size:13px">Logged in as {{ current_user.username }}</span>
+  </div>
+
+  <!-- Stats -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-bottom:32px">
+    {% for label, val in [('👥 Users', stats.users),('🖼️ Posts', stats.posts),('🎵 Songs', stats.songs),('💬 Groups', stats.groups),('💭 Comments', stats.comments),('⬆️ Votes', stats.votes)] %}
+    <div class="card" style="padding:18px;text-align:center">
+      <div style="font-size:22px;font-weight:700;color:var(--accent)">{{ val }}</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">{{ label }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Tabs -->
+  <div style="display:flex;gap:0;margin-bottom:24px;border:1px solid var(--border);border-radius:10px;overflow:hidden;width:fit-content">
+    {% for tab in ['users','posts','songs','groups'] %}
+    <button onclick="showTab('{{ tab }}')" id="tab-{{ tab }}"
+      style="padding:10px 22px;border:none;cursor:pointer;font-weight:600;font-size:13px;font-family:inherit;transition:all .15s;background:{% if loop.first %}var(--accent){% else %}var(--surface){% endif %};color:{% if loop.first %}#fff{% else %}var(--muted){% endif %}">
+      {{ tab|capitalize }}
+    </button>
+    {% endfor %}
+  </div>
+
+  <!-- Users -->
+  <div id="section-users">
+    <div class="card" style="overflow:hidden">
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="background:var(--surface2);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">
+            <th style="padding:12px 16px;text-align:left">User</th>
+            <th style="padding:12px 16px;text-align:left">Email</th>
+            <th style="padding:12px 16px;text-align:left">Joined</th>
+            <th style="padding:12px 16px;text-align:left">Status</th>
+            <th style="padding:12px 16px;text-align:left">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr style="border-top:1px solid var(--border);{% if u.is_banned %}opacity:.5{% endif %}">
+            <td style="padding:12px 16px">
+              <div style="font-weight:600;font-size:14px">{{ u.username }}</div>
+              <div style="font-size:11px;color:var(--muted)">
+                {% if u.is_admin %}<span style="color:var(--accent)">👑 Admin</span>{% endif %}
+                {% if u.is_banned %}<span style="color:var(--accent2)">🚫 Banned</span>{% endif %}
+              </div>
+            </td>
+            <td style="padding:12px 16px;font-size:13px;color:var(--muted)">{{ u.email }}</td>
+            <td style="padding:12px 16px;font-size:12px;color:var(--muted)">{{ u.joined.strftime('%b %d, %Y') }}</td>
+            <td style="padding:12px 16px">
+              <span style="font-size:11px;padding:3px 8px;border-radius:6px;background:{% if u.is_banned %}#3a1a1a{% elif u.is_admin %}#2a1f5a{% else %}var(--surface2){% endif %};color:{% if u.is_banned %}var(--accent2){% elif u.is_admin %}var(--accent){% else %}var(--muted){% endif %}">
+                {% if u.is_banned %}Banned{% elif u.is_admin %}Admin{% else %}Member{% endif %}
+              </span>
+            </td>
+            <td style="padding:12px 16px">
+              {% if u.id != current_user.id %}
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <form method="POST" action="{{ url_for('admin_ban', uid=u.id) }}" style="display:inline">
+                  <button class="btn btn-sm {% if u.is_banned %}btn-outline{% else %}btn-danger{% endif %}">
+                    {% if u.is_banned %}Unban{% else %}Ban{% endif %}
+                  </button>
+                </form>
+                <form method="POST" action="{{ url_for('admin_toggle_admin', uid=u.id) }}" style="display:inline">
+                  <button class="btn btn-sm btn-outline">
+                    {% if u.is_admin %}Remove Admin{% else %}Make Admin{% endif %}
+                  </button>
+                </form>
+                <form method="POST" action="{{ url_for('admin_delete_user', uid=u.id) }}" style="display:inline" onsubmit="return confirm('Delete user {{ u.username }}? This cannot be undone.')">
+                  <button class="btn btn-sm btn-danger">Delete</button>
+                </form>
+              </div>
+              {% else %}
+              <span style="font-size:12px;color:var(--muted)">You</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Posts -->
+  <div id="section-posts" style="display:none">
+    <div class="card" style="overflow:hidden">
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="background:var(--surface2);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">
+            <th style="padding:12px 16px;text-align:left">Post</th>
+            <th style="padding:12px 16px;text-align:left">Author</th>
+            <th style="padding:12px 16px;text-align:left">Date</th>
+            <th style="padding:12px 16px;text-align:left">Score</th>
+            <th style="padding:12px 16px;text-align:left">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in posts %}
+          <tr style="border-top:1px solid var(--border)">
+            <td style="padding:12px 16px">
+              <div style="display:flex;align-items:center;gap:10px">
+                <img src="{{ p.img_src }}" style="width:48px;height:36px;object-fit:cover;border-radius:4px;background:var(--surface2)">
+                <div>
+                  <div style="font-size:13px;font-weight:600;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ p.title }}</div>
+                  <div style="font-size:11px;color:var(--muted)">{{ p.comments|length }} comments</div>
+                </div>
+              </div>
+            </td>
+            <td style="padding:12px 16px;font-size:13px"><a href="{{ url_for('profile', username=p.author.username) }}" style="color:var(--accent)">{{ p.author.username }}</a></td>
+            <td style="padding:12px 16px;font-size:12px;color:var(--muted)">{{ p.created_at.strftime('%b %d, %Y') }}</td>
+            <td style="padding:12px 16px;font-size:13px;font-weight:600">{{ p.score }}</td>
+            <td style="padding:12px 16px">
+              <form method="POST" action="{{ url_for('admin_delete_post', pid=p.id) }}" onsubmit="return confirm('Delete this post?')">
+                <button class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Songs -->
+  <div id="section-songs" style="display:none">
+    <div class="card" style="overflow:hidden">
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="background:var(--surface2);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">
+            <th style="padding:12px 16px;text-align:left">Song</th>
+            <th style="padding:12px 16px;text-align:left">Uploaded by</th>
+            <th style="padding:12px 16px;text-align:left">Date</th>
+            <th style="padding:12px 16px;text-align:left">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in songs %}
+          <tr style="border-top:1px solid var(--border)">
+            <td style="padding:12px 16px">
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="width:40px;height:40px;border-radius:6px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">
+                  {% if s.cover_url %}<img src="{{ '/static/'+s.cover_url if not s.cover_url.startswith('http') else s.cover_url }}" style="width:40px;height:40px;object-fit:cover;border-radius:6px">{% else %}🎵{% endif %}
+                </div>
+                <div>
+                  <div style="font-size:13px;font-weight:600">{{ s.title }}</div>
+                  <div style="font-size:11px;color:var(--muted)">{{ s.artist }}</div>
+                </div>
+              </div>
+            </td>
+            <td style="padding:12px 16px;font-size:13px"><a href="{{ url_for('profile', username=s.uploader.username) }}" style="color:var(--accent)">{{ s.uploader.username }}</a></td>
+            <td style="padding:12px 16px;font-size:12px;color:var(--muted)">{{ s.created_at.strftime('%b %d, %Y') }}</td>
+            <td style="padding:12px 16px">
+              <form method="POST" action="{{ url_for('admin_delete_song', sid=s.id) }}" onsubmit="return confirm('Delete this song?')">
+                <button class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Groups -->
+  <div id="section-groups" style="display:none">
+    <div class="card" style="overflow:hidden">
+      <table style="width:100%;border-collapse:collapse">
+        <thead>
+          <tr style="background:var(--surface2);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">
+            <th style="padding:12px 16px;text-align:left">Group</th>
+            <th style="padding:12px 16px;text-align:left">Owner</th>
+            <th style="padding:12px 16px;text-align:left">Members</th>
+            <th style="padding:12px 16px;text-align:left">Posts</th>
+            <th style="padding:12px 16px;text-align:left">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for g in groups %}
+          <tr style="border-top:1px solid var(--border)">
+            <td style="padding:12px 16px">
+              <div style="font-size:14px;font-weight:600">{{ g.name }}</div>
+              <div style="font-size:11px;color:var(--muted)">{{ g.description or '—' }}</div>
+            </td>
+            <td style="padding:12px 16px;font-size:13px"><a href="{{ url_for('profile', username=g.owner.username) }}" style="color:var(--accent)">{{ g.owner.username }}</a></td>
+            <td style="padding:12px 16px;font-size:13px">{{ g.members|length }}</td>
+            <td style="padding:12px 16px;font-size:13px">{{ g.posts|length }}</td>
+            <td style="padding:12px 16px">
+              <form method="POST" action="{{ url_for('admin_delete_group', gid=g.id) }}" onsubmit="return confirm('Delete group {{ g.name }}?')">
+                <button class="btn btn-sm btn-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const tabs = ['users','posts','songs','groups'];
+function showTab(active) {
+  tabs.forEach(t => {
+    document.getElementById('section-'+t).style.display = t === active ? 'block' : 'none';
+    const btn = document.getElementById('tab-'+t);
+    btn.style.background = t === active ? 'var(--accent)' : 'var(--surface)';
+    btn.style.color      = t === active ? '#fff' : 'var(--muted)';
+  });
+}
+</script>
+{% endblock %}

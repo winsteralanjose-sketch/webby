@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}{{ user.username }} — VibeZone{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="card profile-header">
+    <div class="profile-avatar">{{ user.username[0].upper() }}</div>
+    <div>
+      <div class="profile-name">{{ user.username }}</div>
+      <div class="profile-bio">{{ user.bio or 'No bio yet.' }}</div>
+      <div class="profile-stats">
+        <span><b>{{ posts|length }}</b> posts</span>
+        <span><b>{{ songs|length }}</b> songs</span>
+        <span>Joined <b>{{ user.joined.strftime('%b %Y') }}</b></span>
+      </div>
+    </div>
+  </div>
+
+  <h2 style="font-size:16px;font-weight:700;margin:24px 0 14px">🖼️ Posts</h2>
+  {% if posts %}
+    {% for post in posts %}
+    <div class="card post-card">
+      <a href="{{ url_for('view_post', post_id=post.id) }}">
+        <img class="post-img" src="{{ url_for('static', filename=post.image_url) }}" alt="{{ post.title }}" loading="lazy" style="max-height:300px">
+      </a>
+      <div class="post-body">
+        <div class="post-title">{{ post.title }}</div>
+        <div class="post-meta">
+          <span>⬆️ {{ post.score }}</span>
+          <span>💬 {{ post.comments|length }}</span>
+          <span>{{ post.created_at.strftime('%b %d, %Y') }}</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+  <div class="empty"><div class="empty-icon">🖼️</div><p>No posts yet.</p></div>
+  {% endif %}
+
+  <h2 style="font-size:16px;font-weight:700;margin:28px 0 14px">🎵 Uploaded Songs</h2>
+  {% if songs %}
+    {% for song in songs %}
+    <div class="card" style="padding:14px 16px;margin-bottom:10px;display:flex;align-items:center;gap:14px">
+      <div style="font-size:28px">{% if song.cover_url %}<img src="{{ url_for('static', filename=song.cover_url) }}" style="width:40px;height:40px;border-radius:6px;object-fit:cover">{% else %}🎵{% endif %}</div>
+      <div>
+        <div style="font-weight:600;font-size:14px">{{ song.title }}</div>
+        <div style="color:var(--muted);font-size:12px">{{ song.artist }}</div>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+  <div class="empty"><div class="empty-icon">🎵</div><p>No songs uploaded yet.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

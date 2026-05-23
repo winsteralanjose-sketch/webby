@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'login' %}Login{% else %}Register{% endif %} — VibeZone{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-box">
+    <div class="card" style="padding:32px">
+      <div class="auth-title">{% if mode == 'login' %}Welcome back 👋{% else %}Join VibeZone 🚀{% endif %}</div>
+      <div class="auth-sub">{% if mode == 'login' %}Login to your account{% else %}Create a free account{% endif %}</div>
+
+      <form method="POST">
+        {% if mode == 'register' %}
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" name="email" placeholder="you@email.com" required>
+        </div>
+        {% endif %}
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" name="username" placeholder="cooluser123" required>
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" name="password" placeholder="••••••••" required>
+        </div>
+        <button class="btn btn-primary" style="width:100%" type="submit">
+          {% if mode == 'login' %}Login{% else %}Create Account{% endif %}
+        </button>
+      </form>
+
+      <div class="auth-switch">
+        {% if mode == 'login' %}
+          Don't have an account? <a href="{{ url_for('register') }}">Register</a>
+        {% else %}
+          Already have an account? <a href="{{ url_for('login') }}">Login</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

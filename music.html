@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% block title %}Music — VibeZone{% endblock %}
+{% block content %}
+<div class="container-wide" style="padding-bottom:130px">
+  <div class="page-header">
+    <h1>🎵 Music Player</h1>
+    <a href="{{ url_for('upload_music') }}" class="btn btn-primary">+ Add Song</a>
+  </div>
+
+  {% if songs %}
+  <div class="music-grid" id="song-grid">
+    {% for song in songs %}
+    <div class="card song-card" id="song-{{ song.id }}"
+      onclick="playSong(
+        {{ song.id }},
+        '{{ song.source }}',
+        '{{ song.file_url }}',
+        {{ ('`' + song.title.replace('`','\\`') + '`') | safe }},
+        {{ ('`' + song.artist.replace('`','\\`') + '`') | safe }},
+        '{{ song.cover_url }}'
+      )">
+      <div class="song-cover">
+        {% if song.cover_url %}
+          <img src="{{ song.cover_url if song.cover_url.startswith('http') else url_for('static', filename=song.cover_url) }}" alt="{{ song.title }}">
+        {% elif song.source == 'youtube' %}
+          <img src="https://img.youtube.com/vi/{{ song.file_url }}/hqdefault.jpg" alt="{{ song.title }}">
+        {% else %}
+          🎵
+        {% endif %}
+      </div>
+      <div class="song-title">{{ song.title }}</div>
+      <div class="song-artist">{{ song.artist }}</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px">
+        {% if song.source == 'youtube' %}<span style="color:#ff4444">▶ YouTube</span>{% else %}📁 Uploaded{% endif %}
+        · by {{ song.uploader.username }}
+      </div>
+      {% if song.user_id == current_user.id %}
+      <form method="POST" action="{{ url_for('delete_song', song_id=song.id) }}"
+            onsubmit="event.stopPropagation();return confirm('Delete?')" style="margin-top:8px">
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation()">🗑 Delete</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <div class="empty-icon">🎵</div>
+    <p>No songs yet. <a href="{{ url_for('upload_music') }}" style="color:var(--accent)">Add the first one!</a></p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Player Bar ── -->
+<div class="player-bar" id="player-bar">
+  <div class="player-info">
+    <div class="player-thumb" id="player-thumb">🎵</div>
+    <div>
+      <div class="player-title" id="player-title">—</div>
+      <div class="player-artist" id="player-artist">—</div>
+    </div>
+  </div>
+  <div class="player-controls">
+    <button class="ctrl-btn" onclick="prevSong()">⏮</button>
+    <button class="play-btn" id="play-btn" onclick="togglePlay()">▶</button>
+    <button class="ctrl-btn" onclick="nextSong()">⏭</button>
+  </div>
+  <div class="player-progress" id="audio-progress">
+    <span class="time-label" id="time-cur">0:00</span>
+    <div class="progress-bar" id="progress-bar" onclick="seekTo(event)">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <span class="time-label" id="time-dur">0:00</span>
+  </div>
+  <div id="yt-note" style="display:none;font-size:12px;color:var(--muted);flex-shrink:0">▶ Playing on YouTube</div>
+</div>
+
+<!-- Hidden YouTube iframe container -->
+<div id="yt-container" style="position:fixed;bottom:80px;right:20px;display:none;z-index:300;border-radius:10px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.5)">
+  <div style="background:var(--surface);padding:6px 10px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center">
+    <span>▶ YouTube Player</span>
+    <button onclick="closeYT()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px">✕</button>
+  </div>
+  <iframe id="yt-iframe" width="320" height="180" frameborder="0"
+    allow="autoplay; encrypted-media" allowfullscreen></iframe>
+</div>
+
+<audio id="audio-el"></audio>
+{% endblock %}
+{% block scripts %}
+<script>
+const audio = document.getElementById('audio-el');
+const songs = [
+  {% for song in songs %}
+  {
+    id: {{ song.id }},
+    source: '{{ song.source }}',
+    file: '{{ song.file_url }}',
+    title: `{{ song.title.replace('`','\\`') }}`,
+    artist: `{{ song.artist.replace('`','\\`') }}`,
+    cover: '{% if song.source == "youtube" %}https://img.youtube.com/vi/{{ song.file_url }}/hqdefault.jpg{% elif song.cover_url %}{{ song.cover_url if song.cover_url.startswith("http") else "/static/" + song.cover_url }}{% endif %}'
+  },
+  {% endfor %}
+];
+let curIdx = -1;
+
+function fmt(s) {
+  if (!s || isNaN(s)) return '0:00';
+  const m = Math.floor(s/60), sec = Math.floor(s%60);
+  return `${m}:${sec.toString().padStart(2,'0')}`;
+}
+
+function setNowPlaying(id, title, artist, cover, source) {
+  document.getElementById('player-title').textContent  = title;
+  document.getElementById('player-artist').textContent = artist;
+  const thumb = document.getElementById('player-thumb');
+  thumb.innerHTML = cover ? `<img src="${cover}" style="width:44px;height:44px;object-fit:cover;border-radius:8px">` : '🎵';
+  document.getElementById('player-bar').classList.add('visible');
+  document.getElementById('audio-progress').style.display = source === 'youtube' ? 'none' : 'flex';
+  document.getElementById('yt-note').style.display         = source === 'youtube' ? 'block' : 'none';
+  document.querySelectorAll('.song-card').forEach(c => c.classList.remove('playing'));
+  document.getElementById('song-'+id)?.classList.add('playing');
+}
+
+function playSong(id, source, file, title, artist, cover) {
+  curIdx = songs.findIndex(s => s.id === id);
+  if (source === 'youtube') {
+    audio.pause();
+    document.getElementById('play-btn').textContent = '⏸';
+    const ytContainer = document.getElementById('yt-container');
+    document.getElementById('yt-iframe').src = `https://www.youtube.com/embed/${file}?autoplay=1&rel=0`;
+    ytContainer.style.display = 'block';
+    setNowPlaying(id, title, artist, `https://img.youtube.com/vi/${file}/hqdefault.jpg`, 'youtube');
+  } else {
+    document.getElementById('yt-container').style.display = 'none';
+    document.getElementById('yt-iframe').src = '';
+    audio.src = '/static/' + file;
+    audio.play();
+    document.getElementById('play-btn').textContent = '⏸';
+    setNowPlaying(id, title, artist, cover, 'upload');
+  }
+}
+
+function closeYT() {
+  document.getElementById('yt-container').style.display = 'none';
+  document.getElementById('yt-iframe').src = '';
+}
+
+function togglePlay() {
+  const cur = songs[curIdx];
+  if (!cur) return;
+  if (cur.source === 'youtube') return; // YouTube controls itself
+  if (audio.paused) { audio.play(); document.getElementById('play-btn').textContent = '⏸'; }
+  else              { audio.pause(); document.getElementById('play-btn').textContent = '▶'; }
+}
+
+function nextSong() {
+  if (!songs.length) return;
+  curIdx = (curIdx + 1) % songs.length;
+  const s = songs[curIdx];
+  playSong(s.id, s.source, s.file, s.title, s.artist, s.cover);
+}
+
+function prevSong() {
+  if (!songs.length) return;
+  curIdx = (curIdx - 1 + songs.length) % songs.length;
+  const s = songs[curIdx];
+  playSong(s.id, s.source, s.file, s.title, s.artist, s.cover);
+}
+
+function seekTo(e) {
+  const bar = document.getElementById('progress-bar');
+  audio.currentTime = (e.offsetX / bar.offsetWidth) * audio.duration;
+}
+
+audio.addEventListener('timeupdate', () => {
+  if (!audio.duration) return;
+  document.getElementById('progress-fill').style.width = (audio.currentTime / audio.duration * 100) + '%';
+  document.getElementById('time-cur').textContent = fmt(audio.currentTime);
+  document.getElementById('time-dur').textContent = fmt(audio.duration);
+});
+audio.addEventListener('ended', nextSong);
+</script>
+{% endblock %}

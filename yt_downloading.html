@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Downloading... — VibeZone{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="form-card" style="text-align:center;padding-top:40px">
+    <div style="font-size:48px;margin-bottom:16px">🎵</div>
+    <h1 style="font-size:1.4rem;font-weight:700;margin-bottom:8px">Downloading your song...</h1>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:28px">The audio is being downloaded and saved to your app. This takes 10–60 seconds depending on the song length.</p>
+
+    <div class="card" style="padding:24px;margin-bottom:24px">
+      <div style="font-size:13px;color:var(--muted);margin-bottom:10px">Progress</div>
+      <div style="background:var(--surface2);border-radius:8px;height:12px;overflow:hidden;margin-bottom:10px">
+        <div id="prog-bar" style="height:100%;background:var(--accent);border-radius:8px;width:0%;transition:width .4s"></div>
+      </div>
+      <div id="prog-text" style="font-size:13px;color:var(--muted)">Starting...</div>
+    </div>
+
+    <div id="done-box" style="display:none">
+      <div style="font-size:36px;margin-bottom:10px">✅</div>
+      <div style="font-size:16px;font-weight:600;margin-bottom:4px" id="done-title"></div>
+      <div style="color:var(--muted);font-size:13px;margin-bottom:20px">Song saved to your library!</div>
+      <a href="{{ url_for('music') }}" class="btn btn-primary">Go to Music Player →</a>
+    </div>
+
+    <div id="error-box" style="display:none">
+      <div style="font-size:36px;margin-bottom:10px">❌</div>
+      <div style="font-size:15px;font-weight:600;color:var(--accent2);margin-bottom:8px">Download failed</div>
+      <div id="error-msg" style="color:var(--muted);font-size:13px;margin-bottom:20px"></div>
+      <div style="background:var(--surface2);border-radius:10px;padding:14px;font-size:13px;color:var(--muted);margin-bottom:20px;text-align:left">
+        💡 <b style="color:var(--text)">Fix:</b> Make sure you installed <b>yt-dlp</b>:<br>
+        <code style="background:var(--bg);padding:4px 8px;border-radius:4px;font-size:12px">pip install yt-dlp</code><br><br>
+        Also make sure <b>ffmpeg</b> is installed:<br>
+        Download from <b>ffmpeg.org</b> → add to PATH
+      </div>
+      <a href="{{ url_for('upload_music') }}" class="btn btn-outline">Try Again</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const jobId = '{{ job_id }}';
+let interval;
+
+async function poll() {
+  try {
+    const res  = await fetch(`/api/yt_status/${jobId}`);
+    const data = await res.json();
+
+    if (data.status === 'downloading') {
+      const pct = parseFloat(data.progress) || 0;
+      document.getElementById('prog-bar').style.width = pct + '%';
+      document.getElementById('prog-text').textContent = `Downloading... ${data.progress}`;
+    } else if (data.status === 'queued') {
+      document.getElementById('prog-text').textContent = 'Queued, starting soon...';
+    } else if (data.status === 'done') {
+      clearInterval(interval);
+      document.getElementById('prog-bar').style.width = '100%';
+      document.getElementById('prog-text').style.display = 'none';
+      document.getElementById('done-box').style.display = 'block';
+      document.getElementById('done-title').textContent = data.title || 'Song downloaded!';
+    } else if (data.status === 'error') {
+      clearInterval(interval);
+      document.getElementById('prog-text').style.display = 'none';
+      document.getElementById('error-box').style.display = 'block';
+      document.getElementById('error-msg').textContent = data.msg || 'Unknown error';
+    }
+  } catch(e) {}
+}
+
+interval = setInterval(poll, 1500);
+poll();
+</script>
+{% endblock %}

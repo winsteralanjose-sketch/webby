@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}Add Music — VibeZone{% endblock %}
+{% block content %}
+<div class="container">
+  <div class="form-card">
+    <div class="page-header"><h1>🎵 Add Music</h1></div>
+
+    <div style="display:flex;gap:0;margin-bottom:24px;border:1px solid var(--border);border-radius:10px;overflow:hidden">
+      <button id="tab-yt" onclick="switchTab('youtube')"
+        style="flex:1;padding:11px;border:none;cursor:pointer;font-weight:600;font-size:14px;font-family:inherit;background:var(--accent);color:#fff;transition:all .15s">
+        ▶ YouTube → Download
+      </button>
+      <button id="tab-upload" onclick="switchTab('upload')"
+        style="flex:1;padding:11px;border:none;cursor:pointer;font-weight:600;font-size:14px;font-family:inherit;background:var(--surface);color:var(--muted);transition:all .15s">
+        📁 Upload File
+      </button>
+    </div>
+
+    <div class="card" style="padding:28px">
+      <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="mode" id="mode-input" value="youtube">
+
+        <div id="section-youtube">
+          <div class="form-group">
+            <label>YouTube Link</label>
+            <input type="text" name="yt_url" placeholder="https://www.youtube.com/watch?v=...">
+          </div>
+          <div style="background:var(--surface2);border-radius:10px;padding:14px;font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.6">
+            ✅ <b style="color:var(--text)">Fully self-hosted:</b> The audio is downloaded and saved on <b>your PC</b>.
+            No YouTube branding. No redirects. Plays from your own server.<br><br>
+            ⚠️ Requires <code style="background:var(--bg);padding:2px 6px;border-radius:4px">yt-dlp</code> and <code style="background:var(--bg);padding:2px 6px;border-radius:4px">ffmpeg</code> to be installed.
+          </div>
+        </div>
+
+        <div id="section-upload" style="display:none">
+          <div class="form-group">
+            <label>Audio File (mp3, wav, ogg, flac, m4a)</label>
+            <input type="file" name="audio" accept="audio/*">
+          </div>
+          <div class="form-group">
+            <label>Cover Image (optional)</label>
+            <input type="file" name="cover" accept="image/*">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Title <span style="color:var(--muted);font-weight:400;text-transform:none">(optional — auto-filled from YouTube)</span></label>
+          <input type="text" name="title" placeholder="Song title">
+        </div>
+        <div class="form-group">
+          <label>Artist <span style="color:var(--muted);font-weight:400;text-transform:none">(optional)</span></label>
+          <input type="text" name="artist" placeholder="Artist name">
+        </div>
+        <button class="btn btn-primary" style="width:100%" type="submit">Add Song 🎵</button>
+      </form>
+    </div>
+
+    <div style="margin-top:16px;padding:14px;background:var(--surface);border-radius:10px;font-size:13px;color:var(--muted);line-height:1.7">
+      <b style="color:var(--text)">How to install ffmpeg (needed for YouTube download):</b><br>
+      1. Go to <b>ffmpeg.org/download.html</b><br>
+      2. Download Windows build → extract the zip<br>
+      3. Copy <b>ffmpeg.exe</b> into your <b>myapp</b> folder<br>
+      4. That's it — yt-dlp will find it automatically
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function switchTab(mode) {
+  document.getElementById('mode-input').value = mode;
+  const isYT = mode === 'youtube';
+  document.getElementById('section-youtube').style.display = isYT ? 'block' : 'none';
+  document.getElementById('section-upload').style.display  = isYT ? 'none'  : 'block';
+  document.getElementById('tab-yt').style.background     = isYT ? 'var(--accent)' : 'var(--surface)';
+  document.getElementById('tab-yt').style.color          = isYT ? '#fff' : 'var(--muted)';
+  document.getElementById('tab-upload').style.background = isYT ? 'var(--surface)' : 'var(--accent)';
+  document.getElementById('tab-upload').style.color      = isYT ? 'var(--muted)' : '#fff';
+}
+</script>
+{% endblock %}

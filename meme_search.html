@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% block title %}Find Memes — VibeZone{% endblock %}
+{% block content %}
+<div class="container-wide">
+  <div class="page-header">
+    <h1>🔍 Find Memes to Post</h1>
+    <a href="{{ url_for('feed') }}" class="btn btn-outline btn-sm">← Back to Feed</a>
+  </div>
+
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:24px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+      <button onclick="loadTrending()" id="btn-trending"
+        style="padding:9px 18px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit">
+        🔥 Trending
+      </button>
+      <button onclick="showSearch()" id="btn-search"
+        style="padding:9px 18px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-weight:600;font-size:13px;cursor:pointer;font-family:inherit">
+        🔎 Search
+      </button>
+    </div>
+
+    <div id="search-panel" style="display:none;gap:10px;flex-wrap:wrap">
+      <input id="subreddit-input" type="text" placeholder="Subreddit (e.g. dankmemes, funny)" value="memes"
+        style="flex:1;min-width:160px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit">
+      <input id="query-input" type="text" placeholder="Keyword (optional)"
+        style="flex:1;min-width:160px;padding:9px 14px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit">
+      <button onclick="loadSearch()"
+        style="padding:9px 18px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit">Search</button>
+    </div>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
+      {% for sub in ['memes','dankmemes','me_irl','funny','wholesomememes','Animemes','ProgrammerHumor'] %}
+      <button onclick="quickSub('{{ sub }}')"
+        style="padding:5px 12px;border-radius:20px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:12px;cursor:pointer;font-family:inherit">
+        {{ sub }}
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div id="status" style="text-align:center;padding:40px;color:var(--muted);display:none">
+    <div style="font-size:32px;margin-bottom:10px">⏳</div><div>Loading...</div>
+  </div>
+
+  <div id="meme-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px"></div>
+
+  <div id="save-toast" style="position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--green);color:#000;padding:12px 24px;border-radius:10px;font-weight:600;font-size:14px;display:none;z-index:500">
+    ✅ Saved to your feed!
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function showStatus(s) {
+  document.getElementById('status').style.display = s ? 'block' : 'none';
+  if (s) document.getElementById('meme-grid').innerHTML = '';
+}
+
+function showSearch() {
+  document.getElementById('search-panel').style.display = 'flex';
+  document.getElementById('btn-search').style.cssText += ';background:var(--accent);color:#fff';
+  document.getElementById('btn-trending').style.cssText += ';background:var(--surface2);color:var(--muted)';
+}
+
+function quickSub(sub) {
+  showSearch();
+  document.getElementById('subreddit-input').value = sub;
+  loadSearch();
+}
+
+async function loadTrending() {
+  document.getElementById('search-panel').style.display = 'none';
+  document.getElementById('btn-trending').style.cssText += ';background:var(--accent);color:#fff';
+  document.getElementById('btn-search').style.cssText += ';background:var(--surface2);color:var(--muted)';
+  showStatus(true);
+  const res   = await fetch('/api/memes/trending').catch(() => null);
+  const memes = res ? await res.json() : [];
+  renderMemes(memes);
+  showStatus(false);
+}
+
+async function loadSearch() {
+  const sub = document.getElementById('subreddit-input').value.trim() || 'memes';
+  const q   = document.getElementById('query-input').value.trim();
+  showStatus(true);
+  const res   = await fetch(`/api/memes/reddit?sub=${encodeURIComponent(sub)}&q=${encodeURIComponent(q)}`).catch(()=>null);
+  const memes = res ? await res.json() : [];
+  renderMemes(memes);
+  showStatus(false);
+}
+
+function renderMemes(memes) {
+  const grid = document.getElementById('meme-grid');
+  grid.innerHTML = '';
+  if (!memes.length) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted)"><div style="font-size:40px;margin-bottom:10px">🤷</div><p>No memes found.</p></div>';
+    return;
+  }
+  memes.forEach(m => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.cssText = 'overflow:hidden';
+    const title = m.title.length > 80 ? m.title.slice(0,80)+'…' : m.title;
+    const safeTitle = m.title.replace(/\\/g,'\\\\').replace(/`/g,'\\`');
+    const safeImg   = m.image.replace(/\\/g,'\\\\').replace(/`/g,'\\`');
+    card.innerHTML = `
+      <img src="${m.image}" alt="${title.replace(/"/g,''')}"
+        style="width:100%;max-height:300px;object-fit:contain;background:#111;display:block"
+        onerror="this.closest('.card').remove()">
+      <div style="padding:12px 14px">
+        <div style="font-size:13px;font-weight:600;line-height:1.4;margin-bottom:12px">${title}</div>
+        <button onclick="saveMeme(\`${safeTitle}\`, \`${safeImg}\`)"
+          style="width:100%;padding:9px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit">
+          + Post to VibeZone
+        </button>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+async function saveMeme(title, image) {
+  const res = await fetch('/meme-search/save', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({title, image, tags: 'meme'})
+  }).catch(()=>null);
+  if (res && res.ok) {
+    const toast = document.getElementById('save-toast');
+    toast.style.display = 'block';
+    setTimeout(()=>{ toast.style.display='none'; }, 2500);
+  }
+}
+
+loadTrending();
+</script>
+{% endblock %}
